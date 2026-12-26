@@ -1,0 +1,22 @@
+import { useMemo, useState } from 'react';
+import { EditIcon, TrashIcon } from '../../components/Icons';
+import { StatusBadge } from '../../components/Ui';
+import { flattenCategories, useStore } from '../../context/StoreContext';
+import { firstError } from '../../utils';
+
+const blank = { name: '', slug: '', parent_id: '', description: '', status: 'active', sort_order: 0 };
+export default function AdminCategories() {
+  const { categories, saveCategory, deleteCategory } = useStore();
+  const flat = useMemo(() => flattenCategories(categories), [categories]);
+  const [form, setForm] = useState(blank);
+  const [editing, setEditing] = useState(null);
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+  const change = (event) => setForm((current) => ({ ...current, [event.target.name]: event.target.value }));
+  const edit = (item) => { setEditing(item); setForm({ name: item.name, slug: item.slug, parent_id: item.parent_id || '', description: item.description || '', status: item.status, sort_order: item.sort_order }); setMessage(''); };
+  const cancel = () => { setEditing(null); setForm(blank); };
+  const submit = async (event) => { event.preventDefault(); setBusy(true); try { await saveCategory(form, editing); setMessage(editing ? 'Category updated.' : 'Category created.'); cancel(); } catch (error) { setMessage(firstError(error)); } finally { setBusy(false); } };
+  const remove = async (item) => { if (!window.confirm(`Delete “${item.name}”?`)) return; try { await deleteCategory(item); setMessage('Category deleted.'); } catch (error) { setMessage(firstError(error)); } };
+
+  return <><div className="admin-page-head"><div><span>Catalogue structure</span><h1>Categories</h1><p>Organise collections into a nested hierarchy.</p></div></div>{message && <div className="admin-alert">{message}<button onClick={() => setMessage('')}>×</button></div>}<div className="category-admin-layout"><section className="admin-panel admin-list-panel"><div className="admin-panel-head"><div><h2>Category tree</h2><p>{flat.length} categories</p></div></div><div className="admin-table-wrap"><table className="admin-table"><thead><tr><th>Name</th><th>Slug</th><th>Status</th><th>Order</th><th /></tr></thead><tbody>{flat.map((item) => <tr key={item.id}><td><span style={{ paddingLeft: `${item.depth * 24}px` }} className="category-name">{item.depth > 0 && '↳ '}{item.name}</span></td><td><code>{item.slug}</code></td><td><StatusBadge status={item.status} /></td><td>{item.sort_order}</td><td><div className="table-actions"><button onClick={() => edit(item)}><EditIcon /></button><button onClick={() => remove(item)}><TrashIcon /></button></div></td></tr>)}</tbody></table></div></section><form className="admin-panel category-form vv-form" onSubmit={submit}><span className="eyebrow">{editing ? 'Update category' : 'New category'}</span><h2>{editing ? editing.name : 'Add category'}</h2><div className="form-field"><label htmlFor="category-name">Name</label><input id="category-name" name="name" value={form.name} onChange={change} required /></div><div className="form-field"><label htmlFor="category-slug">Slug <span>optional</span></label><input id="category-slug" name="slug" value={form.slug} onChange={change} /></div><div className="form-field"><label htmlFor="parent_id">Parent category</label><select id="parent_id" name="parent_id" value={form.parent_id} onChange={change}><option value="">Top level</option>{flat.filter((item) => item.id !== editing?.id).map((item) => <option key={item.id} value={item.id}>{'— '.repeat(item.depth)}{item.name}</option>)}</select></div><div className="form-field"><label htmlFor="category-description">Description <span>optional</span></label><textarea id="category-description" name="description" value={form.description} onChange={change} rows="3" /></div><div className="form-grid"><div className="form-field"><label htmlFor="category-status">Status</label><select id="category-status" name="status" value={form.status} onChange={change}><option value="active">Active</option><option value="inactive">Inactive</option></select></div><div className="form-field"><label htmlFor="sort_order">Sort order</label><input id="sort_order" name="sort_order" type="number" value={form.sort_order} onChange={change} /></div></div><button className="admin-primary-button" disabled={busy}>{busy ? 'Saving…' : editing ? 'Update category' : 'Create category'}</button>{editing && <button type="button" className="admin-secondary-button" onClick={cancel}>Cancel edit</button>}</form></div></>;
+}

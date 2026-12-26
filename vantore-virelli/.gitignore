@@ -1,0 +1,17 @@
+frontend/node_modules/
+frontend/dist/
+frontend/.env
+backend/vendor/
+backend/.env
+backend/database/database.sqlite
+backend/storage/logs/*.log
+.idea/
+.vscode/
+Thumbs.db
+.DS_Store
+
+.env
+.env.*
+!.env.example
+.vercel/
+backend/bootstrap/cache/*.php
